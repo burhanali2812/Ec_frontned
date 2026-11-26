@@ -18,7 +18,6 @@ const DAYS = [
 
 
 function TimeTableManage() {
-  const API_BASE = "https://api.theecportal.com/api";
   const [timeTables, setTimeTables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -39,6 +38,7 @@ function TimeTableManage() {
   const {
     courses,
     classOptions,
+    API_BASE_URL
   } = useAppContext();
 
 const CLASS_OPTIONS = classOptions || [];
@@ -103,7 +103,7 @@ const haystack =
     setLoading(true);
     try {
       const [timetableRes] = await Promise.all([
-        axios.get(`${API_BASE}/timetable/allTimeTables`, {
+        axios.get(`${API_BASE_URL}/timetable/allTimeTables`, {
           headers: getAuthHeaders(),
         }),
       ]);
@@ -194,7 +194,7 @@ const haystack =
 
       if (editingId) {
         await axios.put(
-          `${API_BASE}/timetable/updateTimeTableEntry/${editingId}`,
+          `${API_BASE_URL}/timetable/updateTimeTableEntry/${editingId}`,
           payload,
           {
             headers: getAuthHeaders(),
@@ -205,7 +205,7 @@ const haystack =
         if (applyToAll) {
           const promises = DAYS.map((d) =>
             axios.post(
-              `${API_BASE}/timetable/addTimeTableEntry`,
+              `${API_BASE_URL}/timetable/addTimeTableEntry`,
               { ...payload, dayOfWeek: d },
               { headers: getAuthHeaders() },
             ),
@@ -233,7 +233,7 @@ const haystack =
             );
           }
         } else {
-          await axios.post(`${API_BASE}/timetable/addTimeTableEntry`, payload, {
+          await axios.post(`${API_BASE_URL}/timetable/addTimeTableEntry`, payload, {
             headers: getAuthHeaders(),
           });
           toast.success("Timetable added successfully");
@@ -266,7 +266,7 @@ const haystack =
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this timetable entry?")) return;
     try {
-      await axios.delete(`${API_BASE}/timetable/deleteTimeTableEntry/${id}`, {
+      await axios.delete(`${API_BASE_URL}/timetable/deleteTimeTableEntry/${id}`, {
         headers: getAuthHeaders(),
       });
       toast.success("Timetable deleted successfully");

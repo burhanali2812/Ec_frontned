@@ -12,6 +12,7 @@ import {
   LinearScale,
   Tooltip,
 } from "chart.js";
+import { useAppContext } from "../../contextApi/AppContext";
 import { Bar, Doughnut } from "react-chartjs-2";
 
 ChartJS.register(
@@ -31,8 +32,7 @@ function OverAllAttandanceStd() {
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [approvedLeaveCount, setApprovedLeaveCount] = useState(0);
   const [loading, setLoading] = useState(true);
-
-  const API_BASE = "https://api.theecportal.com/api";
+  const { API_BASE_URL } = useAppContext();
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
@@ -43,14 +43,14 @@ function OverAllAttandanceStd() {
     const fetchAll = async () => {
       setLoading(true);
       try {
-        const profileRes = await axios.get(`${API_BASE}/students/myProfile`, {
+        const profileRes = await axios.get(`${API_BASE_URL}/students/myProfile`, {
           headers: getAuthHeaders(),
         });
         const studentProfile = profileRes?.data?.student || null;
         setStudent(studentProfile);
 
         const coursesRes = await axios.get(
-          `${API_BASE}/registration/myCourses`,
+          `${API_BASE_URL}/registration/myCourses`,
           {
             headers: getAuthHeaders(),
           },
@@ -61,7 +61,7 @@ function OverAllAttandanceStd() {
         if (studentProfile?.email) {
           try {
             const leaveRes = await axios.get(
-              `${API_BASE}/leave/viewAppliedLeaveApplications/student/${encodeURIComponent(studentProfile.email)}`,
+              `${API_BASE_URL}/leave/viewAppliedLeaveApplications/student/${encodeURIComponent(studentProfile.email)}`,
               { headers: getAuthHeaders() },
             );
             const leaveList = leaveRes?.data?.leaveApplications || [];
@@ -83,7 +83,7 @@ function OverAllAttandanceStd() {
           registeredCourses.map(async (course) => {
             try {
               const statsRes = await axios.get(
-                `${API_BASE}/attendance/studentStats/${course._id}`,
+                `${API_BASE_URL}/attendance/studentStats/${course._id}`,
                 { headers: getAuthHeaders() },
               );
               return [String(course._id), statsRes?.data || null];

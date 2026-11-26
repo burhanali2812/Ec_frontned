@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const titleOptions = ["Mid Term","Weekly Test", "Final Term", "Monthly Test"];
-const API_BASE = "https://api.theecportal.com/api/testScheduleAndSyllabus"; //  adjust to your mount path
+ //  adjust to your mount path
 
 function buildDateRange(from, to) {
     const dates = [];
@@ -22,7 +22,7 @@ function buildDateRange(from, to) {
 }
 
 function UploadTestAndSyllabus() {
-    const { allcourses, classOptions } = useAppContext();
+    const { allcourses, classOptions, API_BASE_URL } = useAppContext();
 
     const [step, setStep] = useState(1);
     const [sheetTitle, setSheetTitle] = useState(""); // e.g. "Monthly Test - August"
@@ -87,7 +87,7 @@ function UploadTestAndSyllabus() {
         setSubmitting(true);
         try {
             await axios.post(
-                `${API_BASE}/addTestScheduleByAdmin`,
+                `${API_BASE_URL}/testScheduleAndSyllabus/addTestScheduleByAdmin`,
                 { classInfo, title: sheetTitle, schedules },
                 { headers: getAuthHeaders() }
             );

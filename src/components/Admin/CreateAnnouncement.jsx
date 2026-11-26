@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from "react";
 import "./CreateAnnouncement.css";
 import Sidebar from "../Sidebar";
+import {useAppContext} from "../../contextApi/AppContext";
 
-// Adjust this to wherever your app centralizes the API base URL.
-const API_BASE = "https://api.theecportal.com/api";
+
+
 
 const AUDIENCE_LABEL = {
   students: "Students",
@@ -62,6 +63,7 @@ function CreateAnnouncement() {
   const [deleting, setDeleting] = useState(false);
 
   const [toast, setToast] = useState(null);
+  const { API_BASE_URL } = useAppContext();
 
   const showToast = (text, tone = "success") => {
     setToast({ text, tone });
@@ -73,7 +75,7 @@ function CreateAnnouncement() {
     setLoadError("");
     try {
       const qs = searchTerm ? `?search=${encodeURIComponent(searchTerm)}` : "";
-      const res = await fetch(`${API_BASE}/notifications/admin${qs}`, {
+      const res = await fetch(`${API_BASE_URL}/notifications/admin${qs}`, {
         headers: authHeaders(),
       });
       const data = await res.json();
@@ -145,8 +147,8 @@ function CreateAnnouncement() {
     try {
       const isEdit = Boolean(editingId);
       const url = isEdit
-        ? `${API_BASE}/notifications/admin/${editingId}`
-        : `${API_BASE}/notifications`;
+        ? `${API_BASE_URL}/notifications/admin/${editingId}`
+        : `${API_BASE_URL}/notifications`;
 
       const payload = {
         title: form.title,
@@ -181,7 +183,7 @@ function CreateAnnouncement() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const res = await fetch(`${API_BASE}/notifications/admin/${deleteTarget.id}`, {
+      const res = await fetch(`${API_BASE_URL}/notifications/admin/${deleteTarget.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });

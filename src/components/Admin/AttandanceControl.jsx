@@ -7,13 +7,10 @@ import Footer from "../footer";
 import "./AttendanceControl.css";
 import { useAppContext } from "../../contextApi/AppContext";
 
-
-const API_BASE = "https://api.theecportal.com/api";
-
 function AttendanceControl({ adminLoginType = "academy" }) {
   const navigate = useNavigate();
   const location = useLocation();
-   const { classOptions , students , fetchStudents } = useAppContext();
+   const { classOptions , students , fetchStudents , API_BASE_URL } = useAppContext();
   const fromTeacher = location.state?.fromteacher || false;
   const CLASS_OPTIONS = classOptions || ["Pre-9th", "9th", "10th", "11th", "12th"];
   // Student list / table states
@@ -134,7 +131,7 @@ student.classInfo?._id === classData._id,
 
   const fetchTeacherCourses = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/attendance/myCourses`, {
+      const res = await axios.get(`${API_BASE_URL}/attendance/myCourses`, {
         headers: getAuthHeaders(),
       });
 
@@ -161,7 +158,7 @@ student.classInfo?._id === classData._id,
     setReportCoursesLoading(true);
     try {
       const response = await axios.get(
-        `${API_BASE}/registration/getStudentCourses/${student._id}`,
+        `${API_BASE_URL}/registration/getStudentCourses/${student._id}`,
         { headers: getAuthHeaders() },
       );
 
@@ -213,7 +210,7 @@ student.classInfo?._id === classData._id,
     setReportLoading(true);
     try {
       const attendanceRes = await axios.get(
-        `${API_BASE}/attendance/getStudentAttendance`,
+        `${API_BASE_URL}/attendance/getStudentAttendance`,
         {
           headers: getAuthHeaders(),
           params: {
@@ -302,7 +299,7 @@ student.classInfo?._id === classData._id,
 
     setEditLoading(true);
     try {
-      const coursesRes = await axios.get(`${API_BASE}/courses/allCourses`, {
+      const coursesRes = await axios.get(`${API_BASE_URL}/courses/allCourses`, {
         headers: getAuthHeaders(),
       });
 
@@ -337,7 +334,7 @@ student.classInfo?._id === classData._id,
     setEditLoading(true);
     try {
       const attendanceRes = await axios.get(
-        `${API_BASE}/attendance/getStudentAttendance`,
+        `${API_BASE_URL}/attendance/getStudentAttendance`,
         {
           headers: getAuthHeaders(),
           params: {
@@ -386,7 +383,7 @@ student.classInfo?._id === classData._id,
     setEditLoading(true);
     try {
       const response = await axios.post(
-        `${API_BASE}/attendance/updateAttendance/${editAttendance._id}`,
+        `${API_BASE_URL}/attendance/updateAttendance/${editAttendance._id}`,
         { status: editStatus },
         { headers: getAuthHeaders() },
       );

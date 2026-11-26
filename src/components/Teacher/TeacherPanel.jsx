@@ -48,7 +48,7 @@ function TeacherPanel() {
   const [todayAttendanceStatus, setTodayAttendanceStatus] = useState([]);
   const [loadingTodayAttendance, setLoadingTodayAttendance] = useState(false);
   const [isSundayToday, setIsSundayToday] = useState(false);
-  const { classOptions , getLocalToday, notifications} = useAppContext();
+  const { classOptions , getLocalToday, notifications, API_BASE_URL } = useAppContext();
   const unReadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,
     [notifications]
@@ -61,7 +61,7 @@ function TeacherPanel() {
   });
   const navigate = useNavigate();
 
-  const API_BASE = "https://api.theecportal.com/api";
+  const API_BASE = API_BASE_URL;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

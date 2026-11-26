@@ -5,7 +5,7 @@ import "./ViewTestAndSyllabus.css";
 import Sidebar from "../Sidebar";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const API_BASE = "https://api.theecportal.com/api/testScheduleAndSyllabus"; 
+
 
 function formatDate(d) {
     return new Date(d).toLocaleDateString(undefined, {
@@ -36,6 +36,8 @@ function ViewTestAndSyllabus() {
     const [entryDraft, setEntryDraft] = useState({ courseId: "", testDate: "", testDay: "", syllabus: "" });
 
     const [busyId, setBusyId] = useState(null);
+    const { API_BASE_URL } = useAppContext();
+    const API_BASE = `${API_BASE_URL}/testScheduleAndSyllabus`; 
 
     const getAuthHeaders = () => {
         const token = localStorage.getItem("token");

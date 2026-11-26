@@ -16,7 +16,7 @@ function CourseManage({ adminLoginType = "academy" }) {
   const [editingCourseId, setEditingCourseId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const { classOptions , courses, setCourses, teachers, fetchCourses} = useAppContext();
+  const { classOptions , courses, setCourses, teachers, fetchCourses, API_BASE_URL} = useAppContext();
   const CLASS_OPTIONS = classOptions || [
     "Pre-9th",
     "9th",
@@ -32,7 +32,7 @@ function CourseManage({ adminLoginType = "academy" }) {
     classTarget: [],
   });
 
-  const COURSE_API = "https://api.theecportal.com/api/courses";
+  const COURSE_API = `${API_BASE_URL}/courses`;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

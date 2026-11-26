@@ -22,19 +22,18 @@ function ViewTimeTable() {
   const userRole = token ? JSON.parse(atob(token.split(".")[1])).role : null;
   const isTeacher = userRole === "teacher";
 
-  const API_BASE = "https://api.theecportal.com/api";
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
-    const { classOptions } = useAppContext();
+    const { classOptions, API_BASE_URL } = useAppContext();
 
   useEffect(() => {
     const fetchTimeTable = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`${API_BASE}/timetable/viewTimeTable`, {
+        const res = await axios.get(`${API_BASE_URL}/timetable/viewTimeTable`, {
           headers: getAuthHeaders(),
         });
         setTimeTables(res?.data?.timeTables || []);

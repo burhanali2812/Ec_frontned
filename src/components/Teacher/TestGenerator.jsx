@@ -2,8 +2,8 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Sidebar from "../Sidebar";
 import "./TestGenerator.css";
+import { useAppContext } from "../../contextApi/AppContext";
 
-const API_BASE = "https://api.theecportal.com/api";
 const INSTITUTE_NAME = "THE EDUCATION'S CRADLE INSTITUTE";
 const LOGO_PATH = "/logo512.png";
 
@@ -29,8 +29,10 @@ function stepForDraft(paper) {
   return 4;
 }
 
+ // Replace with your actual API base URL
 // Map a backend paper document onto the wizard's form shape.
 function paperToForm(paper) {
+  
   return {
     courseId: paper.courseId?._id || paper.courseId || "",
     classInfoId: paper.classInfoId?._id || paper.classInfoId || "",
@@ -50,6 +52,7 @@ function paperToForm(paper) {
 }
 
 export default function TestGenerator() {
+
   const [activeTab, setActiveTab] = useState("create"); // "create" | "drafts" | "finalized"
 
   return (
@@ -106,6 +109,7 @@ function PaperWizard() {
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { API_BASE_URL } = useAppContext();
 
   // When a resumable draft is found, hold it here until the teacher decides.
   const [resumeCandidate, setResumeCandidate] = useState(null);
@@ -129,7 +133,7 @@ function PaperWizard() {
 
   useEffect(() => {
     axios
-      .get(`${API_BASE}/courses/myCourses`, { headers: authHeaders() })
+      .get(`${API_BASE_URL}/courses/myCourses`, { headers: authHeaders() })
       .then((res) => setCourses(res.data.courses || []))
       .catch(() => setError("Couldn't load your courses."));
   }, []);
@@ -140,7 +144,7 @@ function PaperWizard() {
       return;
     }
     axios
-      .get(`${API_BASE}/classes/myClasses`, {
+      .get(`${API_BASE_URL}/classes/myClasses`, {
         headers: authHeaders(),
         params: { courseId: form.courseId },
       })
@@ -163,7 +167,7 @@ function PaperWizard() {
     setError("");
     try {
       const res = await axios.post(
-        `${API_BASE}/testGenerator/start${force ? "?force=true" : ""}`,
+        `${API_BASE_URL}/testGenerator/start${force ? "?force=true" : ""}`,
         { courseId: form.courseId, classInfoId: form.classInfoId },
         { headers: authHeaders() }
       );
@@ -200,7 +204,7 @@ function PaperWizard() {
     setError("");
     try {
       await axios.patch(
-        `${API_BASE}/testGenerator/${paperId}/details`,
+        `${API_BASE_URL}/testGenerator/${paperId}/details`,
         {
           subjectLabel: form.subjectLabel,
           instructor: form.instructor,
@@ -221,7 +225,7 @@ function PaperWizard() {
     setError("");
     try {
       await axios.patch(
-        `${API_BASE}/testGenerator/${paperId}/type`,
+        `${API_BASE_URL}/testGenerator/${paperId}/type`,
         {
           paperType: form.paperType,
           totalMarks: Number(form.totalMarks),
@@ -242,7 +246,7 @@ function PaperWizard() {
     setError("");
     try {
       const res = await axios.patch(
-        `${API_BASE}/testGenerator/${paperId}/distribution`,
+        `${API_BASE_URL}/testGenerator/${paperId}/distribution`,
         { ...form.distribution },
         { headers: authHeaders() }
       );
@@ -257,7 +261,7 @@ function PaperWizard() {
 
   const saveQuestion = async (questionId, payload) => {
     const res = await axios.patch(
-      `${API_BASE}/testGenerator/${paperId}/questions/${questionId}`,
+      `${API_BASE_URL}/testGenerator/${paperId}/questions/${questionId}`,
       payload,
       { headers: authHeaders() }
     );
@@ -272,7 +276,7 @@ function PaperWizard() {
     setError("");
     try {
       const res = await axios.patch(
-        `${API_BASE}/testGenerator/${paperId}/finalize`,
+        `${API_BASE_URL}/testGenerator/${paperId}/finalize`,
         {},
         { headers: authHeaders() }
       );
@@ -859,11 +863,12 @@ function PaperList({ status }) {
   const [papers, setPapers] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { API_BASE_URL } = useAppContext();
 
   const load = () => {
     setLoading(true);
     axios
-      .get(`${API_BASE}/testGenerator?status=${status}`, { headers: authHeaders() })
+      .get(`${API_BASE_URL}/testGenerator?status=${status}`, { headers: authHeaders() })
       .then((res) => setPapers(res.data.papers || []))
       .finally(() => setLoading(false));
   };
@@ -871,14 +876,14 @@ function PaperList({ status }) {
   useEffect(load, [status]); // eslint-disable-line
 
   const openPaper = async (id) => {
-    const res = await axios.get(`${API_BASE}/testGenerator/${id}`, { headers: authHeaders() });
+    const res = await axios.get(`${API_BASE_URL}/testGenerator/${id}`, { headers: authHeaders() });
     setSelected(res.data.paper);
   };
 
   const deleteDraft = async (id, e) => {
     e.stopPropagation();
     if (!window.confirm("Delete this draft? This can't be undone.")) return;
-    await axios.delete(`${API_BASE}/testGenerator/${id}`, { headers: authHeaders() });
+    await axios.delete(`${API_BASE_URL}/testGenerator/${id}`, { headers: authHeaders() });
     load();
   };
 

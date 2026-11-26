@@ -4,15 +4,17 @@ import { Toaster, toast } from "react-hot-toast";
 import Sidebar from "../Sidebar";
 import Footer from "../footer";
 import "./ApplyLeave.css";
+import { useAppContext } from "../../contextApi/AppContext";
 
 function ApplyLeave() {
-  const API_BASE = "https://api.theecportal.com/api";
+
 
   const [profile, setProfile] = useState({ name: "", email: "" });
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [history, setHistory] = useState([]);
+  const { API_BASE_URL } = useAppContext();
 
   const [formData, setFormData] = useState({
     fromDate: "",
@@ -54,7 +56,7 @@ function ApplyLeave() {
     setLoadingProfile(true);
     try {
       const endpoint = isTeacher ? "/teacher/profile" : "/students/myProfile";
-      const res = await axios.get(`${API_BASE}${endpoint}`, {
+      const res = await axios.get(`${API_BASE_URL}${endpoint}`, {
         headers: authHeaders,
       });
 
@@ -74,7 +76,7 @@ function ApplyLeave() {
     setLoadingHistory(true);
     try {
       const res = await axios.get(
-        `${API_BASE}/leave/viewAppliedLeaveApplications/${userRole}/${profile?.email}`,
+        `${API_BASE_URL}/leave/viewAppliedLeaveApplications/${userRole}/${profile?.email}`,
         {
           headers: authHeaders,
         },
@@ -135,7 +137,7 @@ function ApplyLeave() {
         toDate: formData.toDate,
       };
 
-      const res = await axios.post(`${API_BASE}/leave/applyLeave`, payload, {
+      const res = await axios.post(`${API_BASE_URL}/leave/applyLeave`, payload, {
         headers: authHeaders,
       });
 

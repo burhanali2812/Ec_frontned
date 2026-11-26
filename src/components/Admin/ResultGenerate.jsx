@@ -8,11 +8,11 @@ import "./ResultGenerate.css";
 import {useAppContext} from "../../contextApi/AppContext";
 
 
-const API_BASE = "https://api.theecportal.com/api";
+
 
 function ResultGenerate({ adminLoginType = "academy" }) {
   const navigate = useNavigate();
-  const { classOptions, students } = useAppContext();
+  const { classOptions, students , API_BASE_URL} = useAppContext();
 const CLASS_OPTIONS = classOptions || [];
 
   const [selectedClass, setSelectedClass] = useState(null);
@@ -97,7 +97,7 @@ useEffect(() => {
 
     try {
       const response = await axios.get(
-        `${API_BASE}/registration/getStudentCourses/${student._id}`,
+        `${API_BASE_URL}/registration/getStudentCourses/${student._id}`,
         {
           headers: getAuthHeaders(),
         },

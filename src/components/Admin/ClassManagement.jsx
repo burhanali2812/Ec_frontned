@@ -5,7 +5,7 @@ import Sidebar from "../Sidebar";
 import Footer from "../footer";
 import { useAppContext } from "../../contextApi/AppContext";
 
-const API_BASE_URL = "https://api.theecportal.com/api/classes";
+
 
 function getToken() {
   return localStorage.getItem("token") || "";
@@ -28,11 +28,27 @@ function formatDate(dateStr) {
   });
 }
 
-// Generates a consistent gradient for a card header based on the class name
+// Soft tinted avatar colours (background / text). Picked consistently from the class name.
+const AVATAR_TINTS = [
+  { bg: "#eff6ff", text: "#2563eb" }, // blue
+  { bg: "#ecfdf5", text: "#059669" }, // green
+  { bg: "#fff7ed", text: "#ea580c" }, // orange
+  { bg: "#f5f3ff", text: "#7c3aed" }, // violet
+  { bg: "#fdf2f8", text: "#db2777" }, // pink
+  { bg: "#ecfeff", text: "#0891b2" }, // cyan
+];
 
+function getTint(name = "") {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_TINTS[hash % AVATAR_TINTS.length];
+}
 
 function getInitials(name = "") {
-  const words = name.trim().split(/\s+/);
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return (words[0][0] + words[1][0]).toUpperCase();
 }
@@ -43,7 +59,7 @@ function extractErrorMessage(err, fallback) {
 
 function ClassManagement() {
   const [classes, setClasses] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [alert, setAlert] = useState(null); // { type, message }
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -61,12 +77,11 @@ function ClassManagement() {
   const [deleteTarget, setDeleteTarget] = useState(null); // {_id, name}
   const [deleting, setDeleting] = useState(false);
 
-  const { classOptions, fetchClasses } = useAppContext();
+  const { classOptions, fetchClasses, API_BASE_URL } = useAppContext();
+
   useEffect(() => {
-   setClasses(classOptions);
+    setClasses(classOptions || []);
   }, [classOptions]);
-
-
 
   useEffect(() => {
     if (!alert) return;
@@ -77,8 +92,6 @@ function ClassManagement() {
   /* ============================================================
      API CALLS
      ============================================================ */
-
-
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formName.trim()) {
@@ -187,185 +200,223 @@ function ClassManagement() {
      RENDER
      ============================================================ */
   return (
-   <Sidebar>
-     <div className="cm-page">
-      {/* Header */}
-      <header className="cm-header">
-        <div className="cm-header-inner">
-          <div className="cm-header-text">
-            <h1>Class Management</h1>
-            <p>Create, update and organize all your classes in one place</p>
-          </div>
-          <button className="cm-btn cm-btn-primary" onClick={openAddModal}>
-            <span className="cm-icon-plus">+</span> Add Class
-          </button>
-        </div>
-      </header>
-
-      <main className="cm-container">
-        {/* Alert */}
-        {alert && (
-          <div className={`cm-alert cm-alert-${alert.type}`}>
-            <span>{alert.message}</span>
-            <button className="cm-alert-close" onClick={() => setAlert(null)}>
-              &times;
+    <Sidebar>
+      <div className="cm-page">
+        {/* Header */}
+        <header className="cm-header">
+          <div className="cm-header-inner">
+            <div className="cm-header-text">
+              <h1>Class Management</h1>
+              <p>Create, update and organize all your classes in one place</p>
+            </div>
+            <button className="cm-btn cm-btn-primary" onClick={openAddModal}>
+              <span className="cm-icon-plus">+</span> Add Class
             </button>
           </div>
-        )}
+        </header>
 
-        {/* Toolbar */}
-        <div className="cm-toolbar">
-          <div className="cm-search">
-       
-            <input
-              type="text"
-              placeholder="Search classes by name or description..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <div className="cm-count-badge">
-            {filteredClasses.length} {filteredClasses.length === 1 ? "class" : "classes"}
-          </div>
-        </div>
+        <main className="cm-container">
+          {/* Alert */}
+          {alert && (
+            <div className={`cm-alert cm-alert-${alert.type}`} role="status">
+              <span>{alert.message}</span>
+              <button className="cm-alert-close" onClick={() => setAlert(null)} aria-label="Dismiss">
+                &times;
+              </button>
+            </div>
+          )}
 
-        {/* Loading skeleton */}
-        {loading && (
-          <div className="cm-grid">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div className="cm-skeleton-card" key={i}>
-                <div className="cm-skeleton-header" />
-                <div className="cm-skeleton-line cm-skeleton-line-lg" />
-                <div className="cm-skeleton-line" />
-                <div className="cm-skeleton-line cm-skeleton-line-sm" />
-              </div>
-            ))}
+          {/* Toolbar */}
+          <div className="cm-toolbar">
+            <div className="cm-search">
+              <i className="fas fa-search cm-search-icon" aria-hidden="true"></i>
+              <input
+                type="text"
+                placeholder="Search classes by name or description..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <div className="cm-count-badge">
+              {filteredClasses.length} {filteredClasses.length === 1 ? "class" : "classes"}
+            </div>
           </div>
-        )}
 
-        {/* Empty state */}
-        {!loading && filteredClasses.length === 0 && (
-          <div className="cm-empty-state">
-            <div className="cm-empty-icon"><i className="fas fa-book"></i></div>
-            <h3>{searchTerm ? "No matching classes" : "No classes yet"}</h3>
-            <p>
-              {searchTerm ? "Try adjusting your search term." : 'Click "Add Class" to create your first class.'}
-            </p>
-          </div>
-        )}
-
-        {/* Cards grid: 4 per row on laptop, 2 per row on mobile */}
-        {!loading && filteredClasses.length > 0 && (
-          <div className="cm-grid">
-            {filteredClasses.map((cls) => (
-              <div className="cm-card" key={cls._id}>
-                <div className="cm-card-header" style={{ background: "blue" }}>
-                  <div className="cm-avatar">{getInitials(cls.name)}</div>
+          {/* Loading skeleton */}
+          {loading && (
+            <div className="cm-grid">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div className="cm-skeleton-card" key={i}>
+                  <div className="cm-skeleton-header" />
+                  <div className="cm-skeleton-line cm-skeleton-line-lg" />
+                  <div className="cm-skeleton-line" />
+                  <div className="cm-skeleton-line cm-skeleton-line-sm" />
                 </div>
-                <div className="cm-card-body">
-                  <h3 className="cm-class-name" title={cls.name}>
-                    {cls.name}
-                  </h3>
-                  <p className="cm-class-description">
-                    {cls.description ? cls.description : <span className="cm-no-desc">No description provided</span>}
-                  </p>
-                  <div className="cm-class-meta">
-                    <span className="cm-meta-icon"><i className="fas fa-clock"></i></span> Updated {formatDate(cls.updatedAt)}
+              ))}
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!loading && filteredClasses.length === 0 && (
+            <div className="cm-empty-state">
+              <div className="cm-empty-icon">
+                <i className="fas fa-book"></i>
+              </div>
+              <h3>{searchTerm ? "No matching classes" : "No classes yet"}</h3>
+              <p>
+                {searchTerm
+                  ? "Try adjusting your search term."
+                  : 'Click "Add Class" to create your first class.'}
+              </p>
+            </div>
+          )}
+
+          {/* Cards grid: 4 per row on laptop, 2 per row on mobile */}
+          {!loading && filteredClasses.length > 0 && (
+            <div className="cm-grid">
+              {filteredClasses.map((cls) => {
+                const tint = getTint(cls.name);
+                return (
+                  <div className="cm-card" key={cls._id}>
+                    <div className="cm-card-header">
+                      <div
+                        className="cm-avatar"
+                        style={{ "--tint": tint.bg, "--tint-text": tint.text }}
+                      >
+                        {getInitials(cls.name)}
+                      </div>
+                    </div>
+                    <div className="cm-card-body">
+                      <h3 className="cm-class-name" title={cls.name}>
+                        {cls.name}
+                      </h3>
+                      <p className="cm-class-description">
+                        {cls.description ? (
+                          cls.description
+                        ) : (
+                          <span className="cm-no-desc">No description provided</span>
+                        )}
+                      </p>
+                      <div className="cm-class-meta">
+                        <span className="cm-meta-icon">
+                          <i className="fas fa-clock"></i>
+                        </span>
+                        Updated {formatDate(cls.updatedAt)}
+                      </div>
+                    </div>
+                    <div className="cm-card-actions">
+                      <button className="cm-btn cm-btn-outline" onClick={() => openEditModal(cls)}>
+                        <i className="fas fa-edit"></i> Edit
+                      </button>
+                      <button
+                        className="cm-btn cm-btn-outline cm-btn-danger"
+                        onClick={() => openDeleteModal(cls)}
+                      >
+                        <i className="fas fa-trash"></i> Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </main>
+
+        {/* ===== Add/Edit Modal ===== */}
+        {showFormModal && (
+          <div className="cm-modal-overlay" onClick={closeFormModal}>
+            <div className="cm-modal" onClick={(e) => e.stopPropagation()}>
+              <form onSubmit={handleSave}>
+                <div className="cm-modal-header">
+                  <h2>{formMode === "edit" ? "Edit Class" : "Add New Class"}</h2>
+                  <button
+                    type="button"
+                    className="cm-modal-close"
+                    onClick={closeFormModal}
+                    aria-label="Close"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <div className="cm-modal-body">
+                  {formError && <div className="cm-form-error">{formError}</div>}
+
+                  <div className="cm-form-group">
+                    <label>
+                      Class Name <span className="cm-required">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Grade 10 - A"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="cm-form-group">
+                    <label>Description</label>
+                    <textarea
+                      rows="4"
+                      placeholder="Optional description"
+                      value={formDescription}
+                      onChange={(e) => setFormDescription(e.target.value)}
+                    />
                   </div>
                 </div>
-                <div className="cm-card-actions">
-                  <button className="cm-btn cm-btn-outline" onClick={() => openEditModal(cls)}>
-                    <i className="fas fa-edit"></i> Edit
+                <div className="cm-modal-footer">
+                  <button type="button" className="cm-btn cm-btn-secondary" onClick={closeFormModal}>
+                    Cancel
                   </button>
-                  <button className="cm-btn cm-btn-outline cm-btn-danger" onClick={() => openDeleteModal(cls)}>
-                    <i className="fas fa-trash"></i> Delete
+                  <button type="submit" className="cm-btn cm-btn-primary" disabled={saving}>
+                    {saving ? "Saving..." : "Save Class"}
                   </button>
                 </div>
-              </div>
-            ))}
+              </form>
+            </div>
           </div>
         )}
-      </main>
 
-      {/* ===== Add/Edit Modal ===== */}
-      {showFormModal && (
-        <div className="cm-modal-overlay" onClick={closeFormModal}>
-          <div className="cm-modal" onClick={(e) => e.stopPropagation()}>
-            <form onSubmit={handleSave}>
+        {/* ===== Delete Confirmation Modal ===== */}
+        {showDeleteModal && (
+          <div className="cm-modal-overlay" onClick={closeDeleteModal}>
+            <div className="cm-modal cm-modal-sm" onClick={(e) => e.stopPropagation()}>
               <div className="cm-modal-header">
-                <h2>{formMode === "edit" ? "Edit Class" : "Add New Class"}</h2>
-                <button type="button" className="cm-modal-close" onClick={closeFormModal} aria-label="Close">
+                <h2>Delete Class</h2>
+                <button
+                  type="button"
+                  className="cm-modal-close"
+                  onClick={closeDeleteModal}
+                  aria-label="Close"
+                >
                   &times;
                 </button>
               </div>
               <div className="cm-modal-body">
-                {formError && <div className="cm-form-error">{formError}</div>}
-
-                <div className="cm-form-group">
-                  <label>
-                    Class Name <span className="cm-required">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade 10 - A"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-
-                <div className="cm-form-group">
-                  <label>Description</label>
-                  <textarea
-                    rows="4"
-                    placeholder="Optional description"
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                  />
-                </div>
+                <p className="cm-delete-text">
+                  Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This action
+                  cannot be undone.
+                </p>
               </div>
               <div className="cm-modal-footer">
-                <button type="button" className="cm-btn cm-btn-secondary" onClick={closeFormModal}>
+                <button type="button" className="cm-btn cm-btn-secondary" onClick={closeDeleteModal}>
                   Cancel
                 </button>
-                <button type="submit" className="cm-btn cm-btn-primary" disabled={saving}>
-                  {saving ? "Saving..." : "Save Class"}
+                <button
+                  type="button"
+                  className="cm-btn cm-btn-danger-solid"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? "Deleting..." : "Delete Class"}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ===== Delete Confirmation Modal ===== */}
-      {showDeleteModal && (
-        <div className="cm-modal-overlay" onClick={closeDeleteModal}>
-          <div className="cm-modal cm-modal-sm" onClick={(e) => e.stopPropagation()}>
-            <div className="cm-modal-header">
-              <h2>Delete Class</h2>
-              <button type="button" className="cm-modal-close" onClick={closeDeleteModal} aria-label="Close">
-                &times;
-              </button>
-            </div>
-            <div className="cm-modal-body">
-              <p className="cm-delete-text">
-                Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This action cannot be undone.
-              </p>
-            </div>
-            <div className="cm-modal-footer">
-              <button type="button" className="cm-btn cm-btn-secondary" onClick={closeDeleteModal}>
-                Cancel
-              </button>
-              <button type="button" className="cm-btn cm-btn-danger-solid" onClick={handleDelete} disabled={deleting}>
-                {deleting ? "Deleting..." : "Delete Class"}
-              </button>
             </div>
           </div>
-        </div>
-      )}
-      <Footer/>
-    </div>
-   </Sidebar>
+        )}
+        <Footer />
+      </div>
+    </Sidebar>
   );
 }
 

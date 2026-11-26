@@ -39,8 +39,10 @@ function TeacherManage() {
   });
   
 
-  const API_BASE = "https://api.theecportal.com/api/teacher";
-  const { teachers, fetchTeachers, setTeachers, user } = useAppContext();
+
+
+  const { teachers, fetchTeachers, setTeachers, user , API_BASE_URL} = useAppContext();
+    const API_BASE = `${API_BASE_URL}/teacher`;
 
   // The institution this admin session is acting as. Every teacher in
   // `teachers` already belongs to this institution (getAllTeachers is

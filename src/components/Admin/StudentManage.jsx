@@ -42,9 +42,9 @@ function StudentManage({ adminLoginType = "academy" }) {
     matches: [],
   });
 
-  const { classOptions, students, fetchStudents, user } = useAppContext();
+  const { classOptions, students, fetchStudents, user , API_BASE_URL} = useAppContext();
 
-  const STUDENT_API = "https://api.theecportal.com/api/students";
+  const STUDENT_API = `${API_BASE_URL}/students`;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

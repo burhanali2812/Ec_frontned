@@ -3,7 +3,6 @@ import "./Notifications.css";
 import Sidebar from "../Sidebar";
 import { useAppContext } from "../../contextApi/AppContext";
 
-const API_BASE = "https://api.theecportal.com/api";
 
 const TYPE_LABEL = {
   Announcement: "Announcement",
@@ -40,7 +39,7 @@ function Notifications() {
   const [filter, setFilter] = useState("all"); // all | unread
   const [markingAll, setMarkingAll] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const { notifications, setNotifications, error, setError, fetchNotifications } = useAppContext();
+  const { notifications, setNotifications, error, setError, fetchNotifications , API_BASE_URL} = useAppContext();
 
 
 
@@ -58,7 +57,7 @@ function Notifications() {
   const markAsRead = async (id) => {
     setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
     try {
-      await fetch(`${API_BASE}/notifications/${id}/read`, {
+      await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
         method: "PATCH",
         headers: authHeaders(),
       });
@@ -74,7 +73,7 @@ function Notifications() {
     const prevState = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     try {
-      await fetch(`${API_BASE}/notifications/read-all`, {
+      await fetch(`${API_BASE_URL}/notifications/read-all`, {
         method: "PATCH",
         headers: authHeaders(),
       });
@@ -96,7 +95,7 @@ function Notifications() {
     setNotifications((prev) => prev.filter((n) => n._id !== id));
 
     try {
-      const res = await fetch(`${API_BASE}/notifications/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/notifications/${id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });

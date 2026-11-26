@@ -1,834 +1,781 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { useParams, useNavigate } from "react-router-dom";
-import { toast } from "react-hot-toast";
+import { Toaster, toast } from "react-hot-toast";
+import { useNavigate, useParams } from "react-router-dom";
 import Sidebar from "../Sidebar";
-import TopBar from "../TopBar";
 import Footer from "../footer";
+import logo from "./../../images/logo.png";
 import "./FeeManagement.css";
 import { useAppContext } from "../../contextApi/AppContext";
 
-function FeeManagement() {
-  const { studentId } = useParams();
-  const navigate = useNavigate();
+/* ---------- helpers ---------- */
 
-  const [student, setStudent] = useState(null);
-  const [courses, setCourses] = useState([]);
-  const [aboutCourse, setAboutCourse] = useState([]);
-  const [feeHistory, setFeeHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingData, setEditingData] = useState({});
-  const [isSaving, setIsSaving] = useState(false);
-  const [searchRollNumber, setSearchRollNumber] = useState("");
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [currentStudentId, setCurrentStudentId] = useState(studentId || null);
-  const {classOptions} = useAppContext();
+const getAuthHeaders = () => {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-  const API_BASE = "https://api.theecportal.com/api";
+const getCurrentMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
 
-  const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  };
-  console.log("Current Student ID:", currentStudentId);
+const formatMonthLabel = (key) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString("default", {
+    month: "long",
+    year: "numeric",
+  });
+};
 
-  useEffect(() => {
-    if (currentStudentId) {
-      fetchData();
-    } else {
-      setLoading(false);
+const formatPKR = (value) => `PKR ${Number(value || 0).toLocaleString()}`;
+
+// 180300 -> "One lakh eighty thousand three hundred" (South Asian grouping)
+const ONES = [
+  "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+  "seventeen", "eighteen", "nineteen",
+];
+const TENS = [
+  "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty",
+  "ninety",
+];
+
+const belowThousand = (n) => {
+  const words = [];
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  if (hundreds) words.push(`${ONES[hundreds]} hundred`);
+  if (rest) {
+    words.push(
+      rest < 20
+        ? ONES[rest]
+        : TENS[Math.floor(rest / 10)] + (rest % 10 ? `-${ONES[rest % 10]}` : ""),
+    );
+  }
+  return words.join(" ");
+};
+
+const amountInWords = (value) => {
+  let n = Math.round(Number(value) || 0);
+  if (n === 0) return "Zero";
+
+  const sign = n < 0 ? "minus " : "";
+  n = Math.abs(n);
+
+  const units = [
+    [1e9, "arab"],
+    [1e7, "crore"],
+    [1e5, "lakh"],
+    [1e3, "thousand"],
+  ];
+  const parts = [];
+  for (const [size, label] of units) {
+    const count = Math.floor(n / size);
+    if (count) {
+      parts.push(`${belowThousand(count)} ${label}`);
+      n %= size;
     }
-  }, [currentStudentId]);
+  }
+  if (n) parts.push(belowThousand(n));
 
-  const fetchData = async () => {
+  const text = sign + parts.join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+const STATUS_LABELS = {
+  paid: "Paid",
+  partial: "Partial",
+  unpaid: "Unpaid",
+  none: "Not generated",
+};
+
+const STATUS_FILTERS = [
+  { key: "all", label: "All" },
+  { key: "paid", label: "Paid" },
+  { key: "partial", label: "Partial" },
+  { key: "unpaid", label: "Unpaid" },
+];
+
+function FeeManagement() {
+  const navigate = useNavigate();
+  const { studentId } = useParams();
+  const { classOptions, API_BASE_URL } = useAppContext();
+
+  const [month, setMonth] = useState(getCurrentMonth());
+  const [viewMode, setViewMode] = useState("month"); // "month" | "all"
+  const isAllTime = viewMode === "all";
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const [activeCard, setActiveCard] = useState(null);
+  const [selectedClass, setSelectedClass] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchText, setSearchText] = useState("");
+
+  const [payRow, setPayRow] = useState(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const prefilledFromRoute = useRef(false);
+
+  /* ---------- data ---------- */
+
+  const fetchOverview = useCallback(async () => {
     setLoading(true);
     try {
-      // Fetch student details
-      const studentRes = await axios.get(
-        `${API_BASE}/students/getStudentById/${currentStudentId}`,
-        { headers: getAuthHeaders() },
-      );
-
-      if (studentRes.data?.success) {
-        setStudent(studentRes.data.student);
-      }
-
-      // Fetch courses and registration info
-      const coursesRes = await axios.get(
-        `${API_BASE}/registration/getStudentCourses/${currentStudentId}`,
-        { headers: getAuthHeaders() },
-      );
-
-      if (coursesRes.data?.success) {
-        setCourses(coursesRes.data.courses || []);
-        setAboutCourse(coursesRes.data.aboutCourse || []);
-      }
-
-      // Fetch fee history
-      const feeRes = await axios.get(
-        `${API_BASE}/students/getStudentFee/${currentStudentId}?feeFetchType=all`,
-        { headers: getAuthHeaders() },
-      );
-
-      if (feeRes.data?.success && feeRes.data.fees) {
-        setFeeHistory(feeRes.data.fees);
+      const res = await axios.get(`${API_BASE_URL}/students/getFeeOverview`, {
+        params: { month: isAllTime ? "all" : month },
+        headers: getAuthHeaders(),
+      });
+      if (res.data?.success) {
+        setRows(res.data.rows || []);
       } else {
-        // Generate default fee history if none exists
-        generateFeeHistory(coursesRes.data.aboutCourse || []);
+        toast.error(res.data?.message || "Failed to load fee overview");
       }
     } catch (error) {
-      console.error("Error fetching data:", error);
-      toast.error("Failed to load fee details");
+      setRows([]);
+      toast.error(
+        error?.response?.data?.message || "Failed to load fee overview",
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, [API_BASE_URL, month, isAllTime]);
 
-  const generateFeeHistory = (aboutCourse) => {
-    const history = [];
-    if (aboutCourse.length === 0) return;
+  useEffect(() => {
+    fetchOverview();
+  }, [fetchOverview]);
 
-    // Get current date
-    const today = new Date();
+  // Keeps the old "/fee-management/:studentId" links (Fees button on the
+  // Student Manage page) working: opens the list with that student searched.
+  useEffect(() => {
+    if (
+      !studentId ||
+      studentId === ":studentId" ||
+      prefilledFromRoute.current ||
+      rows.length === 0
+    ) {
+      return;
+    }
+    const match = rows.find((r) => String(r.studentId) === String(studentId));
+    if (match) {
+      setSearchText(match.rollNumber || match.name);
+      setActiveCard("total");
+    }
+    prefilledFromRoute.current = true;
+  }, [studentId, rows]);
 
-    // Generate monthly entries for the last 12 months
-    for (let i = 11; i >= 0; i--) {
-      const monthDate = new Date();
-      monthDate.setMonth(monthDate.getMonth() - i);
+  /* ---------- totals ---------- */
 
-      const monthName = monthDate.toLocaleString("default", {
-        month: "long",
-        year: "numeric",
-      });
+  const totals = useMemo(() => {
+    const t = {
+      totalFee: 0,
+      totalPaid: 0,
+      totalRemaining: 0,
+      totalArrears: 0,
+      feeCount: 0,
+      paidCount: 0,
+      remainingCount: 0,
+      arrearsCount: 0,
+    };
+    rows.forEach((r) => {
+      if (r.hasFee) {
+        t.totalFee += r.finalFee;
+        t.totalPaid += r.amountPaid;
+        t.totalRemaining += r.remainingFee;
+        t.feeCount += 1;
+        if (r.amountPaid > 0) t.paidCount += 1;
+        if (r.remainingFee > 0) t.remainingCount += 1;
+      }
+      if (r.arrears > 0) {
+        t.totalArrears += r.arrears;
+        t.arrearsCount += 1;
+      }
+    });
+    return t;
+  }, [rows]);
 
-      let totalFee = 0;
+  const collectedPct =
+    totals.totalFee > 0
+      ? Math.round((totals.totalPaid / totals.totalFee) * 100)
+      : 0;
 
-      aboutCourse.forEach((item) => {
-        totalFee += Number(item.courseActualPrice || 0);
-      });
+  const allCards = [
+    {
+      key: "total",
+      title: isAllTime ? "Total Billed" : "Total To Be Paid",
+      value: totals.totalFee,
+      count: totals.feeCount,
+      icon: "fa-file-invoice-dollar",
+      tone: "blue",
+    },
+    {
+      key: "paid",
+      title: isAllTime ? "Total Collected" : "Total Paid",
+      value: totals.totalPaid,
+      count: totals.paidCount,
+      icon: "fa-circle-check",
+      tone: "green",
+      hint: isAllTime ? `${collectedPct}% of billed` : undefined,
+    },
+    {
+      key: "remaining",
+      title: isAllTime ? "Total Pending" : "Total Remaining",
+      value: totals.totalRemaining,
+      count: totals.remainingCount,
+      icon: "fa-hourglass-half",
+      tone: "amber",
+    },
+    {
+      key: "arrears",
+      title: "Total Arrears",
+      value: totals.totalArrears,
+      count: totals.arrearsCount,
+      icon: "fa-triangle-exclamation",
+      tone: "red",
+      hint: "Pending from earlier months",
+    },
+  ];
 
-      history.push({
-        id: `${monthDate.getFullYear()}-${monthDate.getMonth()}`,
-        month: monthName,
-        date: monthDate,
-        actualFee: totalFee,
-        discount:
-          totalFee -
-          Number(
-            aboutCourse.reduce(
-              (sum, item) => sum + Number(item.courseDiscountedPrice || 0),
-              0,
-            ) / aboutCourse.length,
-          ),
-        finalFee: Number(
-          aboutCourse.reduce(
-            (sum, item) => sum + Number(item.courseDiscountedPrice || 0),
-            0,
-          ) / aboutCourse.length,
-        ),
-        amountPaid: 0,
-        remainingFee: Number(
-          aboutCourse.reduce(
-            (sum, item) => sum + Number(item.courseDiscountedPrice || 0),
-            0,
-          ) / aboutCourse.length,
-        ),
-        status: "unpaid",
-      });
+  // In all-time mode every pending amount is already in "Total Pending",
+  // so the separate arrears card would only repeat it.
+  const cards = isAllTime
+    ? allCards.filter((c) => c.key !== "arrears")
+    : allCards;
+
+  /* ---------- filtering ---------- */
+
+  const filteredRows = useMemo(() => {
+    let list = rows;
+
+    switch (activeCard) {
+      case "total":
+        list = list.filter((r) => r.hasFee);
+        break;
+      case "paid":
+        list = list.filter((r) => r.amountPaid > 0);
+        break;
+      case "remaining":
+        list = list.filter((r) => r.remainingFee > 0);
+        break;
+      case "arrears":
+        list = list.filter((r) => r.arrears > 0);
+        break;
+      default:
+        break;
     }
 
-    setFeeHistory(history);
+    if (selectedClass !== "all") {
+      list = list.filter((r) => String(r.classInfo) === String(selectedClass));
+    }
+
+    if (statusFilter !== "all") {
+      list = list.filter((r) => r.status === statusFilter);
+    }
+
+    if (searchText.trim()) {
+      const q = searchText.trim().toLowerCase();
+      list = list.filter(
+        (r) =>
+          r.name?.toLowerCase().includes(q) ||
+          r.rollNumber?.toString().toLowerCase().includes(q) ||
+          r.fatherName?.toLowerCase().includes(q) ||
+          r.fatherContact?.includes(searchText.trim()),
+      );
+    }
+
+    return list;
+  }, [rows, activeCard, selectedClass, statusFilter, searchText]);
+
+  const handleCardClick = (key) => {
+    setActiveCard((prev) => (prev === key ? null : key));
+    setStatusFilter("all");
   };
 
-  const calculateTotals = () => {
-    let totalFee = 0;
-    let paidAmount = 0;
-    let remainingAmount = 0;
+  const activeCardTitle = cards.find((c) => c.key === activeCard)?.title;
 
-    feeHistory.forEach((fee) => {
-      totalFee += Number(fee.finalFee || fee.actualFee || 0);
-      paidAmount += Number(fee.amountPaid || 0);
-      remainingAmount += Number(fee.remainingFee || 0);
-    });
+  /* ---------- actions ---------- */
 
-    return {
-      totalFee,
-      paidAmount,
-      remainingAmount,
-      status: calculateStatus(),
-    };
+  const switchViewMode = (mode) => {
+    setViewMode(mode);
+    setStatusFilter("all");
+    if (mode === "all" && activeCard === "arrears") setActiveCard(null);
   };
 
-  const calculateStatus = () => {
-    if (feeHistory.length === 0) return "Unpaid";
-    const statuses = feeHistory.map((h) => h.status);
-    if (statuses.every((s) => s === "paid")) return "Paid";
-    if (statuses.some((s) => s === "paid" || s === "partial")) return "Partial";
-    return "Unpaid";
+  // All-time rows are totals across months, so payments are made inside a
+  // single month. This jumps to the student's oldest month with a balance.
+  const collectFromRow = (row) => {
+    if (!row.oldestUnpaidMonth) {
+      toast.success("Nothing pending for this student");
+      return;
+    }
+    setViewMode("month");
+    setMonth(row.oldestUnpaidMonth);
+    setSelectedClass("all");
+    setStatusFilter("all");
+    setSearchText(row.rollNumber || row.name);
+    setActiveCard("remaining");
   };
 
-  const handleSearchStudent = async (e) => {
+  const openVoucher = (row) => {
+    if (!row.fee) {
+      toast.error("No fee has been generated for this month");
+      return;
+    }
+    localStorage.setItem("voucherStudent", JSON.stringify(row.student));
+    localStorage.setItem("voucherStudentId", row.studentId);
+    localStorage.setItem("feeHistory", JSON.stringify([row.fee]));
+    navigate(
+      `/student/fee-voucher?studentId=${row.studentId}&month=${row.fee.month}`,
+    );
+  };
+
+  const openPayModal = (row) => {
+    if (!row.feeId) {
+      toast.error(
+        "No fee has been generated for this month. Pick the month the arrears belong to.",
+      );
+      return;
+    }
+    setPayRow(row);
+    setPayAmount(String(row.amountPaid || 0));
+  };
+
+  const closePayModal = () => {
+    if (isSaving) return;
+    setPayRow(null);
+    setPayAmount("");
+  };
+
+  const handleSavePayment = async (e) => {
     e.preventDefault();
-    if (!searchRollNumber.trim()) {
-      toast.error("Please enter a roll number");
+    if (!payRow) return;
+
+    const amount = Number(payAmount);
+    if (payAmount === "" || Number.isNaN(amount) || amount < 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    if (amount > payRow.finalFee) {
+      toast.error(`Amount cannot exceed ${formatPKR(payRow.finalFee)}`);
       return;
     }
 
-    setSearchLoading(true);
+    setIsSaving(true);
     try {
-      const res = await axios.get(
-        `${API_BASE}/students/getStudentByRollNumber/${searchRollNumber}`,
-        { headers: getAuthHeaders() },
-      );
-
-      if (res.data?.success && res.data?.student) {
-        setCurrentStudentId(res.data.student._id);
-        setSearchRollNumber("");
-        toast.success("Student found! Loading fee details...");
-      } else {
-        toast.error("Student not found");
-      }
-    } catch (error) {
-      console.error("Error searching student:", error);
-      toast.error(error.response?.data?.message || "Failed to search student");
-    } finally {
-      setSearchLoading(false);
-    }
-  };
-
-  const handleEditFee = (fee) => {
-    setEditingData({ ...fee });
-    setShowEditModal(true);
-  };
-
-  const handleSaveEdit = async () => {
-    try {
-      setIsSaving(true);
-
-      console.log("Sending amount:", editingData.amountPaid);
-
       const res = await axios.put(
-        `${API_BASE}/students/payStudentFee/${editingData._id}`,
-        {
-          amountPaid: Number(editingData.amountPaid),
-        
-        },
+        `${API_BASE_URL}/students/payStudentFee/${payRow.feeId}`,
+        { amountPaid: amount },
         { headers: getAuthHeaders() },
       );
-
-      console.log("API RESPONSE:", res.data);
-
-      if (!res.data.success) {
-        throw new Error(res.data.message);
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || "Failed to save payment");
       }
-
-      const updatedFee = res.data.studentFee;
-
-      setFeeHistory((prev) =>
-        prev.map((fee) => (fee._id === updatedFee._id ? updatedFee : fee)),
-      );
-
-      setShowEditModal(false);
-
-      toast.success("Fee updated successfully! Redirecting...");
-
-      setTimeout(() => {
-        localStorage.setItem("voucherStudent", JSON.stringify(student));
-        localStorage.setItem("voucherStudentId", student._id);
-        localStorage.setItem("feeHistory", JSON.stringify([updatedFee]));
-
-        navigate(
-          `/student/fee-voucher?studentId=${student._id}&month=${updatedFee.month}`,
-        );
-      }, 1000);
+      toast.success("Payment saved");
+      setPayRow(null);
+      setPayAmount("");
+      fetchOverview();
     } catch (error) {
-      console.error("Error saving fee:", error);
-      toast.error(error.message || "Failed to save fee");
+      toast.error(
+        error?.response?.data?.message ||
+          error.message ||
+          "Failed to save payment",
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleViewMonthVoucher = (fee) => {
-    if (!student) {
-      toast.error("Student data not loaded");
-      return;
-    }
-    // Store only the current month's fee as an array
-    const monthFeeArray = [fee];
-    localStorage.setItem("voucherStudent", JSON.stringify(student));
-    localStorage.setItem("voucherStudentId", student._id);
-    localStorage.setItem("feeHistory", JSON.stringify(monthFeeArray));
-    navigate(
-      `/student/fee-voucher?studentId=${student._id}&month=${fee.month}`,
-    );
-  };
+  const payAmountNumber = Number(payAmount) || 0;
+  const payRemaining = payRow ? Math.max(payRow.finalFee - payAmountNumber, 0) : 0;
 
-  const totals = calculateTotals();
-
-  // If no studentId, show search form
-  if (currentStudentId === ":studentId") {
-    return (
-      <Sidebar>
-        <div className="fm-search-container" style={{ padding: "2rem" }}>
-          <div
-            className="fm-search-card"
-            style={{
-              background: "#ffffff",
-              border: "1px solid #e2e8f0",
-              borderRadius: "0.75rem",
-              padding: "2rem",
-              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-              maxWidth: "500px",
-              margin: "2rem auto",
-            }}
-          >
-            <h3 style={{ marginBottom: "1.5rem", color: "#0f172a" }}>
-              Search Student for Fee Management
-            </h3>
-            <form onSubmit={handleSearchStudent}>
-              <div style={{ marginBottom: "1.5rem" }}>
-                <label
-                  style={{
-                    display: "block",
-                    marginBottom: "0.5rem",
-                    fontWeight: "600",
-                    color: "#0f172a",
-                  }}
-                >
-                  Student Roll Number
-                </label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g., ECS-10001"
-                  value={searchRollNumber}
-                  onChange={(e) => setSearchRollNumber(e.target.value)}
-                  style={{
-                    padding: "0.75rem",
-                    borderRadius: "0.5rem",
-                    border: "1px solid #cbd5e1",
-                  }}
-                />
-              </div>
-              <button
-                type="submit"
-                className="btn btn-primary w-100"
-                disabled={searchLoading}
-              >
-                {searchLoading ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm me-2"
-                      role="status"
-                      aria-hidden="true"
-                    ></span>
-                    Searching...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-search me-2"></i>Search Student
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-      </Sidebar>
-    );
-  }
-
-  if (loading) {
-    return (
-      <Sidebar>
-        <div className="text-center py-5">
-          <div className="spinner-border text-success" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-        </div>
-      </Sidebar>
-    );
-  }
+  /* ---------- render ---------- */
 
   return (
     <Sidebar>
-      <div>
-        <div className="fm-header-card">
-          <div className="fm-back-btn">
+      <Toaster position="top-right" />
+
+      <div className="fm-content-wrapper">
+        <section className="fm-header-card">
+          <div className="fm-logo-wrap">
+            <img src={logo} alt="EC Portal" className="fm-logo" />
+          </div>
+          <h2 className="fm-heading mb-0">EC Fee Management</h2>
+        </section>
+
+        {/* Month filter */}
+        <section className="fm-month-bar mt-4">
+          <span className="fm-month-label">View</span>
+          <div className="fm-pill-group">
             <button
               type="button"
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => navigate(-1)}
+              className={`fm-pill ${isAllTime ? "active" : ""}`}
+              onClick={() => switchViewMode("all")}
             >
-              <i className="fas fa-arrow-left me-2"></i>Back
+              All time
+            </button>
+            <button
+              type="button"
+              className={`fm-pill ${!isAllTime ? "active" : ""}`}
+              onClick={() => switchViewMode("month")}
+            >
+              By month
             </button>
           </div>
+          {isAllTime ? (
+            <span className="fm-month-text">
+              Everything billed and collected since the start
+            </span>
+          ) : (
+            <>
+              <input
+                id="fm-month"
+                type="month"
+                aria-label="Fee month"
+                className="form-control fm-month-input"
+                value={month}
+                max={getCurrentMonth()}
+                onChange={(e) => e.target.value && setMonth(e.target.value)}
+              />
+              <span className="fm-month-text">{formatMonthLabel(month)}</span>
+            </>
+          )}
+        </section>
 
-          <h2 className="fm-title">Fee Management</h2>
-
-          {/* Student Details */}
-          <div className="fm-student-details" style={{ marginBottom: "2rem" }}>
-            <div
-              className="fm-detail-card"
-              style={{
-                background: "#ffffff",
-                border: "1px solid #e2e8f0",
-                borderRadius: "0.75rem",
-                padding: "1.5rem",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-              }}
-            >
-              <h5
-                style={{
-                  fontSize: "1.1rem",
-                  fontWeight: "700",
-                  color: "#0f172a",
-                  marginBottom: "1.5rem",
+        {/* Summary cards */}
+        <section className="fm-card-section mt-3 mb-4">
+          <div className="fm-card-grid">
+            {cards.map((card) => (
+              <div
+                key={card.key}
+                className={`fm-summary-box fm-tone-${card.tone} ${
+                  activeCard === card.key ? "active" : ""
+                }`}
+                onClick={() => handleCardClick(card.key)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleCardClick(card.key);
+                  }
                 }}
               >
-                Student Information
-              </h5>
-              <div className="row g-3">
-                <div className="col-6 col-md-4">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.3rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.8rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.5px",
-                      }}
-                    >
-                      Name
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: "600",
-                        color: "#0f172a",
-                      }}
-                    >
-                      {student?.name || "N/A"}
-                    </span>
-                  </div>
+                <div className="fm-summary-top">
+                  <span className="fm-summary-title">{card.title}</span>
+                  <i className={`fas ${card.icon} fm-summary-icon`}></i>
                 </div>
-                <div className="col-6 col-md-4">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.3rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.8rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.5px",
-                      }}
-                    >
-                      Roll Number
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: "600",
-                        color: "#0f172a",
-                      }}
-                    >
-                      {student?.rollNumber || "N/A"}
-                    </span>
-                  </div>
+                <div className="fm-summary-value">
+                  {loading ? "..." : formatPKR(card.value)}
                 </div>
-                <div className="col-6 col-md-4">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.3rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.8rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.5px",
-                      }}
-                    >
-                      Class
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: "600",
-                        color: "#0f172a",
-                      }}
-                    >
-                      {classOptions.find((c) => c.value === student?.classId)?.name || "N/A"}
-                    </span>
-                  </div>
+                <div className="fm-summary-words">
+                  {loading ? "" : amountInWords(card.value)}
                 </div>
-                <div className="col-6 col-md-4">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.3rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.8rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.5px",
-                      }}
-                    >
-                      Contact
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: "600",
-                        color: "#0f172a",
-                      }}
-                    >
-                      {student?.contact || "N/A"}
-                    </span>
-                  </div>
-                </div>
-                <div className="col-6 col-md-4">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.3rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.8rem",
-                        fontWeight: "600",
-                        color: "#64748b",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.5px",
-                      }}
-                    >
-                      Father Name
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: "600",
-                        color: "#0f172a",
-                      }}
-                    >
-                      {student?.fatherName || "N/A"}
-                    </span>
-                  </div>
+                <div className="fm-summary-sub">
+                  {loading
+                    ? "Loading"
+                    : `${card.count} student${card.count === 1 ? "" : "s"}`}
+                  {card.hint ? ` · ${card.hint}` : ""}
                 </div>
               </div>
-            </div>
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* Fee History Table */}
-        <div className="fm-table-card">
-          <div className="table-responsive">
-            <table className="table table-hover fm-fee-table">
-              <thead className="fm-table-head">
-                <tr>
-                  <th>#</th>
-                  <th>Month</th>
-                  <th>Total Fee</th>
-                  <th>Paid Amount</th>
-                  <th>Remaining</th>
-                  <th>Due Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {feeHistory.length > 0 ? (
-                  feeHistory.map((fee, idx) => (
-                    <tr key={fee._id || idx}>
-                      <td>{idx + 1}</td>
-                      <td>
-                        <strong>
-                          {fee.month
-                            ? (() => {
-                                // Check if format is YYYY-MM (e.g., "2026-04")
-                                const monthMatch =
-                                  fee.month.match(/^(\d{4})-(\d{2})$/);
-                                if (monthMatch) {
-                                  const year = monthMatch[1];
-                                  const monthNum = parseInt(monthMatch[2], 10);
-                                  const date = new Date(year, monthNum - 1, 1);
-                                  return date.toLocaleString("default", {
-                                    month: "long",
-                                    year: "numeric",
-                                  });
-                                }
-                                // Return as-is if already formatted
-                                return fee.month;
-                              })()
-                            : "N/A"}
-                        </strong>
-                      </td>
-                      <td>
-                        PKR{" "}
-                        {(fee.finalFee || fee.actualFee || 0).toLocaleString()}
-                      </td>
-                      <td>PKR {(fee.amountPaid || 0).toLocaleString()}</td>
-                      <td>PKR {(fee.remainingFee || 0).toLocaleString()}</td>
-                      <td>
-                        {fee.dueDate
-                          ? new Date(fee.dueDate).toLocaleDateString()
-                          : "N/A"}
-                      </td>
-                      <td>
-                        <span
-                          className={`fm-status-badge fm-status-${(fee.status || "unpaid").toLowerCase()}`}
-                        >
-                          {fee.status
-                            ? fee.status.charAt(0).toUpperCase() +
-                              fee.status.slice(1)
-                            : "Unpaid"}
-                        </span>
-                      </td>
-                      <td>
-                        <div
-                          className="fm-row-actions"
-                          style={{ display: "flex", gap: "0.5rem" }}
-                        >
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            onClick={() => handleViewMonthVoucher(fee)}
-                            title="View Fee Voucher"
-                          >
-                            <i className="fas fa-receipt"></i>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            onClick={() => handleEditFee(fee)}
-                            title="Edit Fee"
-                          >
-                            <i className="fas fa-edit"></i>
-                          </button>
-                        </div>
-                      </td>
+        {activeCard && (
+          <>
+            <div className="fm-section-title mb-2">
+              {activeCardTitle} &mdash;{" "}
+              {isAllTime ? "All time" : formatMonthLabel(month)}
+            </div>
+
+            {/* Filters */}
+            <section className="fm-filter-card mb-3">
+              <div className="fm-search-wrap">
+                <i className="fas fa-search fm-search-icon"></i>
+                <input
+                  type="text"
+                  className="form-control fm-search-input"
+                  placeholder="Search by name, roll number, father name or contact..."
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                />
+              </div>
+
+              <div className="fm-filter-row">
+                <span className="fm-filter-label">Class</span>
+                <div className="fm-pill-group">
+                  <button
+                    type="button"
+                    className={`fm-pill ${selectedClass === "all" ? "active" : ""}`}
+                    onClick={() => setSelectedClass("all")}
+                  >
+                    All classes
+                  </button>
+                  {(classOptions || []).map((option) => (
+                    <button
+                      key={option._id}
+                      type="button"
+                      className={`fm-pill ${
+                        String(selectedClass) === String(option._id)
+                          ? "active"
+                          : ""
+                      }`}
+                      onClick={() => setSelectedClass(option._id)}
+                    >
+                      {option.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="fm-filter-row">
+                <span className="fm-filter-label">Status</span>
+                <div className="fm-pill-group">
+                  {STATUS_FILTERS.map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      className={`fm-pill ${statusFilter === s.key ? "active" : ""}`}
+                      onClick={() => setStatusFilter(s.key)}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Students table */}
+            <section className="fm-table-card">
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0">
+                  <thead className="fm-table-head">
+                    <tr>
+                      <th>#</th>
+                      <th>Name</th>
+                      <th>Roll No.</th>
+                      <th>Father Contact</th>
+                      <th>Total Fee</th>
+                      <th>Paid</th>
+                      <th>Remaining</th>
+                      {isAllTime ? <th>Months</th> : <th>Arrears</th>}
+                      <th>Status</th>
+                      <th>Actions</th>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="8" className="text-center text-muted py-3">
-                      No fee records found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {loading ? (
+                      <tr>
+                        <td colSpan="10" className="text-center py-4">
+                          Loading fee records...
+                        </td>
+                      </tr>
+                    ) : filteredRows.length === 0 ? (
+                      <tr>
+                        <td colSpan="10" className="text-center py-4">
+                          No students match these filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredRows.map((row, index) => (
+                        <tr key={row.registrationId || row.studentId}>
+                          <td>{index + 1}</td>
+                          <td>
+                            {row.name}
+                            {!row.isActive && (
+                              <span className="badge bg-secondary ms-2">
+                                Inactive
+                              </span>
+                            )}
+                          </td>
+                          <td>{row.rollNumber}</td>
+                          <td>
+                            {row.fatherContact ? (
+                              <a
+                                href={`https://wa.me/${row.fatherContact.replace(/\D/g, "")}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="fm-whatsapp-link"
+                                title="Open WhatsApp chat"
+                              >
+                                <i className="fab fa-whatsapp"></i>
+                                {row.fatherContact}
+                              </a>
+                            ) : (
+                              <span className="text-muted">N/A</span>
+                            )}
+                          </td>
+                          <td>{row.hasFee ? formatPKR(row.finalFee) : "-"}</td>
+                          <td>{row.hasFee ? formatPKR(row.amountPaid) : "-"}</td>
+                          <td>
+                            {row.hasFee ? formatPKR(row.remainingFee) : "-"}
+                          </td>
+                          {isAllTime ? (
+                            <td>{row.monthsCount || "-"}</td>
+                          ) : (
+                            <td
+                              className={
+                                row.arrears > 0 ? "fm-arrears-text" : ""
+                              }
+                            >
+                              {row.arrears > 0 ? formatPKR(row.arrears) : "-"}
+                            </td>
+                          )}
+                          <td>
+                            <span
+                              className={`fm-status-badge fm-status-${row.status}`}
+                            >
+                              {STATUS_LABELS[row.status] || row.status}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="fm-manage-actions">
+                              {isAllTime ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-dark"
+                                  onClick={() => collectFromRow(row)}
+                                  disabled={!row.oldestUnpaidMonth}
+                                  title="Open the oldest month with a pending balance"
+                                >
+                                  <i className="fas fa-money-bill me-1"></i>
+                                  Collect
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-dark"
+                                    onClick={() => openPayModal(row)}
+                                  >
+                                    <i className="fas fa-money-bill me-1"></i>
+                                    Pay
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-info"
+                                    onClick={() => openVoucher(row)}
+                                  >
+                                    <i className="fas fa-receipt me-1"></i>
+                                    Voucher
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {!loading && filteredRows.length > 0 && (
+                <div className="fm-table-footer">
+                  Showing {filteredRows.length} of {rows.length} students
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {!activeCard && (
+          <div className="alert alert-info mt-2" role="alert">
+            <i className="fas fa-info-circle me-2"></i>
+            Select a card above to see the students behind that amount.
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Edit Fee Modal */}
-      <div
-        className={`modal fade ${showEditModal ? "show" : ""}`}
-        id="editFeeModal"
-        tabIndex="-1"
-        aria-hidden={!showEditModal}
-        style={{ display: showEditModal ? "block" : "none" }}
-      >
-        <div className="modal-dialog modal-dialog-centered">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h5 className="modal-title">Edit Fee - {editingData.month}</h5>
+      {/* Pay modal */}
+      {payRow && (
+        <div className="fm-modal-backdrop" onClick={closePayModal}>
+          <div className="fm-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="mb-0">Record Payment</h5>
               <button
                 type="button"
-                className="btn-close"
-                onClick={() => setShowEditModal(false)}
-              ></button>
-            </div>
-            <div className="modal-body">
-              <div className="fm-edit-form">
-                <div className="fm-form-group">
-                  <label className="fm-form-label">Total Fee</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    value={editingData.finalFee || editingData.actualFee || 0}
-                    onChange={(e) => {
-                      const totalFee = Number(e.target.value);
-                      const paid = editingData.amountPaid || 0;
-                      const remaining = totalFee - paid;
-
-                      // Auto-calculate status based on amounts
-                      let autoStatus = "unpaid";
-                      if (paid === 0) {
-                        autoStatus = "unpaid";
-                      } else if (remaining <= 0) {
-                        autoStatus = "paid";
-                      } else if (paid > 0 && remaining > 0) {
-                        autoStatus = "partial";
-                      }
-
-                      setEditingData({
-                        ...editingData,
-                        finalFee: totalFee,
-                        remainingFee: remaining > 0 ? remaining : 0,
-                        status: autoStatus,
-                      });
-                    }}
-                  />
-                </div>
-
-                <div className="fm-form-group">
-                  <label className="fm-form-label">Amount Paid</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    value={editingData.amountPaid || 0}
-                    onChange={(e) => {
-                      const paid = Number(e.target.value);
-                      const finalFee =
-                        editingData.finalFee || editingData.actualFee;
-                      const remaining = finalFee - paid;
-
-                      // Auto-calculate status based on amounts
-                      let autoStatus = "unpaid";
-                      if (paid === 0) {
-                        autoStatus = "unpaid";
-                      } else if (remaining <= 0) {
-                        autoStatus = "paid";
-                      } else if (paid > 0 && remaining > 0) {
-                        autoStatus = "partial";
-                      }
-
-                      setEditingData({
-                        ...editingData,
-                        amountPaid: paid,
-                        remainingFee: remaining > 0 ? remaining : 0,
-                        status: autoStatus,
-                      });
-                    }}
-                  />
-                </div>
-
-                <div className="fm-form-group">
-                  <label className="fm-form-label">Remaining Fee</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    onChange={(e) => {
-                      const remaining = Number(e.target.value);
-                      const finalFee =
-                        editingData.finalFee || editingData.actualFee;
-                      const paid = finalFee - remaining;
-                      setEditingData({
-                        ...editingData,
-                        remainingFee: remaining,
-                        amountPaid: paid,
-                      });
-                    }}
-                    value={editingData.remainingFee || 0}
-                    readOnly = {editingData.status !== "partial"}
-                    disabled = {editingData.status !== "partial"}
-                  />
-                </div>
-
-                <div className="fm-form-group">
-                  <label className="fm-form-label">Status</label>
-                  <select
-                    className="form-select"
-                    value={editingData.status || "unpaid"}
-                    onChange={(e) => {
-                      const selectedStatus = e.target.value;
-                      const finalFee =
-                        editingData.finalFee || editingData.actualFee || 0;
-
-                      // Auto-fill amounts based on selected status
-                      if (selectedStatus === "paid") {
-                        setEditingData({
-                          ...editingData,
-                          status: selectedStatus,
-                          amountPaid: finalFee,
-                          remainingFee: 0,
-                        });
-                      } else if (selectedStatus === "unpaid") {
-                        setEditingData({
-                          ...editingData,
-                          status: selectedStatus,
-                          amountPaid: 0,
-                          remainingFee: finalFee,
-                        });
-                      } else {
-                        // For partial, just update status
-                        setEditingData({
-                          ...editingData,
-                          status: selectedStatus,
-                        });
-                      }
-                    }}
-                  >
-                    <option value="paid">Paid</option>
-                    <option value="partial">Partial</option>
-                    <option value="unpaid">Unpaid</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowEditModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSaveEdit}
+                className="btn btn-sm btn-outline-secondary"
+                onClick={closePayModal}
                 disabled={isSaving}
               >
-                {isSaving ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm me-2"
-                      role="status"
-                      aria-hidden="true"
-                    ></span>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-save me-2"></i>Save Changes
-                  </>
-                )}
+                <i className="fas fa-times"></i>
               </button>
             </div>
+
+            <div className="fm-pay-summary mb-3">
+              <div>
+                <strong>{payRow.name}</strong>
+                <div className="text-muted small">
+                  {payRow.rollNumber} &middot; {formatMonthLabel(month)}
+                </div>
+              </div>
+              <div className="text-end">
+                <div className="text-muted small">Total fee</div>
+                <strong>{formatPKR(payRow.finalFee)}</strong>
+              </div>
+            </div>
+
+            <form onSubmit={handleSavePayment}>
+              <label className="form-label" htmlFor="fm-pay-amount">
+                Amount paid
+              </label>
+              <input
+                id="fm-pay-amount"
+                type="number"
+                min="0"
+                max={payRow.finalFee}
+                className="form-control"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                autoFocus
+              />
+
+              <div className="fm-pay-quick mt-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-success"
+                  onClick={() => setPayAmount(String(payRow.finalFee))}
+                >
+                  Mark fully paid
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() => setPayAmount("0")}
+                >
+                  Reset to unpaid
+                </button>
+              </div>
+
+              <div className="fm-pay-remaining mt-3">
+                <span>Remaining after this payment</span>
+                <strong>{formatPKR(payRemaining)}</strong>
+              </div>
+
+              <div className="d-flex justify-content-end gap-2 mt-4">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={closePayModal}
+                  disabled={isSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-success"
+                  disabled={isSaving}
+                >
+                  {isSaving ? "Saving..." : "Save payment"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Modal Backdrop */}
-      {showEditModal && <div className="modal-backdrop fade show"></div>}
       <Footer />
     </Sidebar>
   );

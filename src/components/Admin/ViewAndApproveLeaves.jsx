@@ -3,6 +3,7 @@ import axios from "axios";
 import Sidebar from "../Sidebar";
 import Footer from "../footer";
 import "./ViewAndApproveLeaves.css";
+import { useAppContext } from "../../contextApi/AppContext";
 
 function ViewAndApproveLeaves() {
   const [leaves, setLeaves] = useState([]);
@@ -13,8 +14,7 @@ function ViewAndApproveLeaves() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [updating, setUpdating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-
-  const API_BASE = "https://api.theecportal.com/api";
+  const { API_BASE_URL } = useAppContext();
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
@@ -25,7 +25,7 @@ function ViewAndApproveLeaves() {
     const fetchLeaves = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`${API_BASE}/leave/allLeaveApplications`, {
+        const res = await axios.get(`${API_BASE_URL}/leave/allLeaveApplications`, {
           headers: getAuthHeaders(),
         });
         setLeaves(res?.data?.leaveApplications || []);
@@ -94,14 +94,14 @@ function ViewAndApproveLeaves() {
       }
 
       const res = await axios.put(
-        `${API_BASE}/leave/leaveApplications/${leaveId}`,
+        `${API_BASE_URL}/leave/leaveApplications/${leaveId}`,
         updatePayload,
         { headers: getAuthHeaders() },
       );
          if (res?.data?.success) {
         if (applicant === "Student" && studentId && newStatus === "Approved") {
           const attendanceRes = await axios.put(
-            `${API_BASE}/attendance/updateLeaveAttendance/${studentId}`,
+            `${API_BASE_URL}/attendance/updateLeaveAttendance/${studentId}`,
             {
               startDate: fromDate,
               endDate: toDate,

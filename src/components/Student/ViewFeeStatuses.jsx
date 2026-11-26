@@ -5,6 +5,7 @@ import Sidebar from "../Sidebar";
 import Footer from "../footer";
 import { useNavigate } from "react-router-dom";
 import "./ViewFeeStatuses.css";
+import { useAppContext } from "../../contextApi/AppContext";
 
 function ViewFeeStatuses() {
   const [fees, setFees] = useState([]);
@@ -13,8 +14,7 @@ function ViewFeeStatuses() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterMonth, setFilterMonth] = useState("");
   const navigate = useNavigate();
-
-  const API_BASE = "https://api.theecportal.com/api";
+  const { API_BASE_URL } = useAppContext();
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
@@ -34,7 +34,7 @@ function ViewFeeStatuses() {
 
   const fetchStudentData = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/students/myProfile`, {
+      const res = await axios.get(`${API_BASE_URL}/students/myProfile`, {
         headers: getAuthHeaders(),
       });
       if (res.data?.success) {
@@ -50,7 +50,7 @@ function ViewFeeStatuses() {
     setLoading(true);
     try {
       const res = await axios.get(
-        `${API_BASE}/students/getStudentFee/${studentId}?feeFetchType=all`,
+        `${API_BASE_URL}/students/getStudentFee/${studentId}?feeFetchType=all`,
         {
           headers: getAuthHeaders(),
         },

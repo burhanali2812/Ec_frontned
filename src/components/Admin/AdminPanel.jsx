@@ -50,13 +50,13 @@ function AdminPanel() {
   const [showAllMenuItems, setShowAllMenuItems] = useState(false);
   const navigate = useNavigate();
 
-  const API_BASE = "https://api.theecportal.com/api";
   const {
     courses,
     teachers,
     todayAttendanceStatus,
     isTodaySunday,
     classOptions,
+    API_BASE_URL,
     students,
     fetchTodayAttendanceStatus,
   } = useAppContext();
@@ -93,7 +93,7 @@ const classOrder = classOptions?.length
     const fetchPendingLeaves = async () => {
       try {
         const res = await axios.get(
-          `https://api.theecportal.com/api/leave/lengthOfPendingLeaves`,
+            `${API_BASE_URL}/leave/lengthOfPendingLeaves`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

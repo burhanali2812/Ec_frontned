@@ -30,11 +30,11 @@ function StudentRegister({ adminLoginType = "academy" }) {
   const [submitting, setSubmitting] = useState(false);
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [discountedPrices, setDiscountedPrices] = useState({});
-  const { classOptions , students} = useAppContext();
+  const { classOptions , students, API_BASE_URL} = useAppContext();
 
-  const STUDENT_API = "https://api.theecportal.com/api/students";
-  const COURSE_API = "https://api.theecportal.com/api/courses";
-  const REGISTRATION_API = "https://api.theecportal.com/api/registration";
+  const STUDENT_API = `${API_BASE_URL}/students`;
+  const COURSE_API = `${API_BASE_URL}/courses`;
+  const REGISTRATION_API = `${API_BASE_URL}/registration`;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

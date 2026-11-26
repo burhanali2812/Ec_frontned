@@ -51,7 +51,7 @@ function StudentDashboard() {
   const [courseStatsMap, setCourseStatsMap] = useState({});
   const [courseResultStatsMap, setCourseResultStatsMap] = useState({});
   const [showAllMenuItems, setShowAllMenuItems] = useState(false);
-  const {classOptions, notifications} = useAppContext();
+  const {classOptions, notifications, API_BASE_URL} = useAppContext();
   const unReadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,
     [notifications],
@@ -66,7 +66,7 @@ function StudentDashboard() {
     }
   };
 
-  const API_BASE = "https://api.theecportal.com/api";
+  const API_BASE = API_BASE_URL;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

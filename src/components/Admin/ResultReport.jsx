@@ -13,10 +13,11 @@ import {
   Legend,
 } from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { useAppContext } from "../../contextApi/AppContext";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
-const API_BASE = "https://api.theecportal.com/api";
+
 
 function ResultReport() {
   const { studentId } = useParams();
@@ -30,6 +31,7 @@ function ResultReport() {
     location.state?.selectedCourses || [],
   );
   const [results, setResults] = useState([]);
+  const { classOptions, API_BASE_URL } = useAppContext();
 
   const searchParams = useMemo(
     () => new URLSearchParams(location.search),
@@ -67,16 +69,16 @@ function ResultReport() {
       try {
         const studentPromise = cachedStudent
           ? Promise.resolve({ data: { student: cachedStudent } })
-          : axios.get(`${API_BASE}/students/getStudentById/${studentId}`, {
+          : axios.get(`${API_BASE_URL}/students/getStudentById/${studentId}`, {
               headers: getAuthHeaders(),
             });
 
         const coursesPromise = axios.get(
-          `${API_BASE}/registration/getStudentCourses/${studentId}`,
+          `${API_BASE_URL}/registration/getStudentCourses/${studentId}`,
           { headers: getAuthHeaders() },
         );
 
-        const resultsPromise = axios.get(`${API_BASE}/results/getResults/${studentId}`, {
+        const resultsPromise = axios.get(`${API_BASE_URL}/results/getResults/${studentId}`, {
           headers: getAuthHeaders(),
         });
 
@@ -320,9 +322,7 @@ function ResultReport() {
                       <span className="dot" /> Student Details
                     </div>
                     <h2 className="mb-1 fw-bold text-dark">{student?.name || "Student"}</h2>
-                    <p className="mb-0 text-muted">
-                      {student?.rollNumber || "-"} • {student?.classInfo || "-"}
-                    </p>
+                 
                   </div>
 
                   <div className="text-end">
@@ -346,7 +346,7 @@ function ResultReport() {
                   </div>
                   <div className="rr-student-meta">
                     <span className="label">Class</span>
-                    <span className="value">{student?.classInfo || "-"}</span>
+                    <span className="value">{classOptions.find((c) => c.value === student?.classId)?.name || "-"}</span>
                   </div>
                   <div className="rr-student-meta">
                     <span className="label">Contact</span>

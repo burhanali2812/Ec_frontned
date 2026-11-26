@@ -13,6 +13,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
+import { useAppContext } from "../../contextApi/AppContext";
 
 ChartJS.register(
   ArcElement,
@@ -29,8 +30,8 @@ function OverAllResult() {
   const [selectedCourseId, setSelectedCourseId] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { API_BASE_URL } = useAppContext();
 
-  const API_BASE = "https://api.theecportal.com/api";
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");
@@ -42,7 +43,7 @@ function OverAllResult() {
       setLoading(true);
       try {
         const coursesRes = await axios.get(
-          `${API_BASE}/registration/myCourses`,
+          `${API_BASE_URL}/registration/myCourses`,
           {
             headers: getAuthHeaders(),
           },
@@ -59,7 +60,7 @@ function OverAllResult() {
           registeredCourses.map(async (course) => {
             try {
               const statsRes = await axios.get(
-                `${API_BASE}/results/studentStats/${course._id}`,
+                `${API_BASE_URL}/results/studentStats/${course._id}`,
                 { headers: getAuthHeaders() },
               );
               return [String(course._id), statsRes?.data || null];

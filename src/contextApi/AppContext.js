@@ -30,7 +30,7 @@ export const AppProvider = ({ children }) => {
   // assuming classOptions/students/etc. are already populated.
   const [isAppDataLoading, setIsAppDataLoading] = useState(false);
 
-  const API_BASE_URL = "https://api.theecportal.com/api";
+  const API_BASE_URL = "https://theecportal.com/api";
 
   function authHeaders(overrideToken) {
     return {

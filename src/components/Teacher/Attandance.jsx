@@ -15,7 +15,7 @@ function Attandance() {
   const [selectedClassInfo, setSelectedClassInfo] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const {classOptions}= useAppContext();
+  const {classOptions, API_BASE_URL}= useAppContext();
   const getLocalToday = () => {
     const today = new Date();
     const year = today.getFullYear();
@@ -55,7 +55,7 @@ function Attandance() {
     }
   }, [courseIdFromState, directClassInfoFromState, directDateFromState]);
 
-  const API_BASE = "https://api.theecportal.com/api/attendance";
+  const API_BASE = `${API_BASE_URL}/attendance`;
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("token");

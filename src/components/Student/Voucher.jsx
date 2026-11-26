@@ -17,9 +17,9 @@ function Voucher() {
   const [loading, setLoading] = useState(true);
   const [isPrinting, setIsPrinting] = useState(false);
   const voucherRef = useRef(null);
-  const {classOptions} = useAppContext();
+  const {classOptions, API_BASE_URL} = useAppContext();
 
-  const API_BASE = "https://api.theecportal.com/api";
+
   const studentIdFromParams = searchParams.get("studentId");
   const monthFromParams = searchParams.get("month");
 
@@ -47,7 +47,7 @@ function Voucher() {
         } else if (storedStudentId) {
           // If only student ID is available, fetch student data
           const studentRes = await axios.get(
-            `${API_BASE}/students/getStudentById/${storedStudentId}`,
+            `${API_BASE_URL}/students/getStudentById/${storedStudentId}`,
             {
               headers: getAuthHeaders(),
             },
@@ -58,7 +58,7 @@ function Voucher() {
           }
         } else {
           // Fallback: get current user's profile
-          const profileRes = await axios.get(`${API_BASE}/students/myProfile`, {
+          const profileRes = await axios.get(`${API_BASE_URL}/students/myProfile`, {
             headers: getAuthHeaders(),
           });
           if (profileRes.data?.success) {
@@ -84,7 +84,7 @@ function Voucher() {
           );
           try {
             // Fetch ALL fees for the student
-            let allFeesUrl = `${API_BASE}/students/getStudentFee/${storedStudentId || studentData._id}?feeFetchType=all`;
+            let allFeesUrl = `${API_BASE_URL}/students/getStudentFee/${storedStudentId || studentData._id}?feeFetchType=all`;
             const allFeesRes = await axios.get(allFeesUrl, {
               headers: getAuthHeaders(),
             });
@@ -94,7 +94,7 @@ function Voucher() {
             }
 
             // Fetch current month fee for voucher
-            let feeUrl = `${API_BASE}/students/getStudentFee/${storedStudentId || studentData._id}`;
+            let feeUrl = `${API_BASE_URL}/students/getStudentFee/${storedStudentId || studentData._id}`;
             if (monthFromParams) {
               feeUrl += `?month=${monthFromParams}`;
             }
@@ -117,14 +117,14 @@ function Voucher() {
           if (storedStudentId) {
             // Fetch courses for specific student by student ID
             coursesRes = await axios.get(
-              `${API_BASE}/registration/getStudentCourses/${storedStudentId}`,
+              `${API_BASE_URL}/registration/getStudentCourses/${storedStudentId}`,
               {
                 headers: getAuthHeaders(),
               },
             );
           } else {
             // Fetch current user's courses
-            coursesRes = await axios.get(`${API_BASE}/registration/myCourses`, {
+            coursesRes = await axios.get(`${API_BASE_URL}/registration/myCourses`, {
               headers: getAuthHeaders(),
             });
           }

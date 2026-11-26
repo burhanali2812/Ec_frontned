@@ -6,8 +6,6 @@ import logo from "../../images/logo.png";
 import "./AttendanceReport.css";
 import {useAppContext} from "../../contextApi/AppContext";
 
-const API_BASE = "https://api.theecportal.com/api";
-
 function AttendanceReport() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,7 +17,7 @@ function AttendanceReport() {
     startDate,
     endDate,
   } = location.state || {};
-  const { classOptions } = useAppContext();
+  const { classOptions, API_BASE_URL } = useAppContext();
 
   const [isPrinting, setIsPrinting] = useState(false);
   const [holidays, setHolidays] = useState([]);
@@ -40,7 +38,7 @@ function AttendanceReport() {
   useEffect(() => {
     const fetchHolidays = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/notifications/admin`, {
+        const res = await axios.get(`${API_BASE_URL}/notifications/admin`, {
           headers: getAuthHeaders(),
         });
         if (res.data?.success) {
